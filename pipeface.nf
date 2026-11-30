@@ -1251,7 +1251,7 @@ process sniffles {
     publishDir "${outdir}/${family_id != 'NONE' ? family_id : sample_id}/${outdir2}/${sample_id}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${sample_id}.${ref_name}.sniffles.${filename}" }, pattern: 'sv.phased.vcf.gz*'
 
     input:
-        tuple val(sample_id), val(family_id), path(haplotagged_bam), path(haplotagged_bam_index), val(family_position)
+        tuple val(sample_id), val(family_id), path(haplotagged_bam), path(haplotagged_bam_index), val(family_position), path(regions_of_interest)
         path ref
         path ref_index
         path tandem_repeat
@@ -1268,8 +1268,10 @@ process sniffles {
         def tandem_repeat_optional = tandem_repeat ? "--tandem-repeats ${tandem_repeat}" : ''
         // optionally set mapq filter threshold
         def mapq_optional = sv_mapq != 'NONE' ? "--mapq ${sv_mapq}" : ''
+        // optionally pass regions of interest bed file
+        def regions_of_interest_optional = regions_of_interest ? "--regions ${regions_of_interest}" : ''
         """
-        sniffles --reference ${ref} --input ${haplotagged_bam} --threads ${task.cpus} --sample-id ${sample_id} --vcf sv.phased.vcf.gz --output-rnames --minsvlen 50 --phase --all-contigs ${tandem_repeat_optional} ${mapq_optional}
+        sniffles --reference ${ref} --input ${haplotagged_bam} --threads ${task.cpus} --sample-id ${sample_id} --vcf sv.phased.vcf.gz --output-rnames --minsvlen 50 --phase --all-contigs ${tandem_repeat_optional} ${mapq_optional} ${regions_of_interest_optional}
         """
 
     stub:
@@ -2147,7 +2149,7 @@ workflow {
             (joint_snp_indel_phased_vcf, joint_phased_read_list) = whatshap_phase_family(joint_snp_indel_split_vcf_bam, ref_file, ref_index_file, outdir, outdir2, ref_name, snp_indel_caller)
         }
         // sv calling
-        sv_vcf_fam = sniffles(haplotagged_bam.join(family_position_ch, by: [0,1]), ref_file, ref_index_file, tandem_repeat_file, outdir, outdir2, ref_name, sv_mapq)
+        sv_vcf_fam = sniffles(haplotagged_bam.join(family_position_ch, by: [0,1]).join(regions_of_interest_ch, by: [0,1]), ref_file, ref_index_file, tandem_repeat_file, outdir, outdir2, ref_name, sv_mapq)
         sv_vcf = sv_vcf_fam.map { s, f, p, v, t -> tuple(s, f, v) }
         if (tr_calling == 'yes') {
             split_beds = longtr_pre_processing(tr_call_regions_file, parbed_file, haploidaware, chr_x_seq, chr_y_seq)
