@@ -1507,9 +1507,9 @@ process puzzleapp_preprocess_sv {
         }
     }, mode: params.publish_mode, overwrite: true, saveAs: { filename ->
         if (mode in ['singleton', 'NONE']) {
-            return "${sample_id}.${ref_name}.sniffles.${filename}"
+            return "${sample_id}.${ref_name}.${filename}"
         } else {
-            return "${family_id}.${ref_name}.sniffles.jasmine.${filename}"
+            return "${family_id}.${ref_name}.jasmine.${filename}"
         }
     }, pattern: '*.annotated.tsv'
 
