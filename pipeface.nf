@@ -454,7 +454,7 @@ process deepvariant_call_variants {
 process deepvariant_post_processing {
 
     publishDir "${outdir}/${family_id != 'NONE' ? family_id : sample_id}/${outdir2}/${sample_id}", mode: params.publish_mode, overwrite: true, saveAs: { filename ->
-        // when deeptrio is selected, files are still published under the 'deepvariant' caller name
+        // when deeptrio is selected, the per-sample calls come from deepvariant
         def caller = snp_indel_caller == 'deeptrio' ? 'deepvariant' : snp_indel_caller
         return "${sample_id}.${ref_name}.${caller}.${filename}"
     }, pattern: 'snp_indel.g.vcf.gz*'
@@ -551,7 +551,7 @@ process split_multiallele {
 process whatshap_phase {
 
     publishDir "${outdir}/${family_id != 'NONE' ? family_id : sample_id}/${outdir2}/${sample_id}", mode: params.publish_mode, overwrite: true, saveAs: { filename ->
-        // when deeptrio is selected, files are still published under the 'deepvariant' caller name
+        // when deeptrio is selected, the per-sample calls come from deepvariant
         def caller = snp_indel_caller == 'deeptrio' ? 'deepvariant' : snp_indel_caller
         return "${sample_id}.${ref_name}.${caller}.${filename}"
     }, pattern: 'snp_indel.phased.*'
@@ -592,7 +592,7 @@ process whatshap_haplotag {
     publishDir "${outdir}/${family_id != 'NONE' ? family_id : sample_id}/${outdir2}/${sample_id}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${sample_id}.${ref_name}.minimap2.whatshap.${filename}" }, pattern: 'sorted.haplotagged.*'
 
     input:
-        tuple val(sample_id), val(family_id), path(bam), path(bam_index), path(snp_indel_split_vcf), path(snp_indel_split_vcf_index), val(family_position)
+        tuple val(sample_id), val(family_id), path(bam), path(bam_index), path(snp_indel_split_vcf), path(snp_indel_split_vcf_index)
         path ref
         path ref_index
         val outdir
@@ -601,15 +601,12 @@ process whatshap_haplotag {
 
     output:
         tuple val(sample_id), val(family_id), path("sorted.haplotagged.bam"), path("sorted.haplotagged.bam.bai")
-        tuple val(sample_id), val(family_id), val(family_position), path("${family_position}.sorted.haplotagged.bam"), path("${family_position}.sorted.haplotagged.bam.bai")
         tuple val(sample_id), val(family_id), path("sorted.haplotagged.tsv")
 
     script:
         """
         whatshap haplotag --reference ${ref} --output sorted.haplotagged.bam --sample ${sample_id} --tag-supplementary --ignore-read-groups --output-threads ${task.cpus} --output-haplotag-list sorted.haplotagged.tsv ${snp_indel_split_vcf} ${bam}
         samtools index -@ ${task.cpus} sorted.haplotagged.bam
-        ln -s sorted.haplotagged.bam ${family_position}.sorted.haplotagged.bam
-        ln -s sorted.haplotagged.bam.bai ${family_position}.sorted.haplotagged.bam.bai
         """
 
     stub:
@@ -617,8 +614,37 @@ process whatshap_haplotag {
         touch sorted.haplotagged.bam
         touch sorted.haplotagged.bam.bai
         touch sorted.haplotagged.tsv
-        touch ${family_position}.sorted.haplotagged.bam
-        touch ${family_position}.sorted.haplotagged.bam.bai
+        """
+
+}
+
+process whatshap_haplotag_family {
+
+    publishDir "${outdir}/${family_id}/${outdir2}/${sample_id}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${sample_id}.${ref_name}.minimap2.whatshap.${filename}" }, pattern: 'sorted.haplotagged.*'
+
+    input:
+        tuple val(sample_id), val(family_id), path(bam), path(bam_index), path(joint_snp_indel_phased_vcf), path(joint_snp_indel_phased_vcf_index)
+        path ref
+        path ref_index
+        val outdir
+        val outdir2
+        val ref_name
+
+    output:
+        tuple val(sample_id), val(family_id), path("sorted.haplotagged.bam"), path("sorted.haplotagged.bam.bai")
+        tuple val(sample_id), val(family_id), path("sorted.haplotagged.tsv")
+
+    script:
+        """
+        whatshap haplotag --reference ${ref} --output sorted.haplotagged.bam --sample ${sample_id} --tag-supplementary --ignore-read-groups --output-threads ${task.cpus} --output-haplotag-list sorted.haplotagged.tsv ${joint_snp_indel_phased_vcf} ${bam}
+        samtools index -@ ${task.cpus} sorted.haplotagged.bam
+        """
+
+    stub:
+        """
+        touch sorted.haplotagged.bam
+        touch sorted.haplotagged.bam.bai
+        touch sorted.haplotagged.tsv
         """
 
 }
@@ -626,16 +652,16 @@ process whatshap_haplotag {
 process deeptrio_dry_run {
 
     input:
-        tuple val(proband_sample_id), val(proband_family_id), val(proband_family_position), path(proband_haplotagged_bam), path(proband_haplotagged_bam_index), val(proband_data_type)
-        tuple val(father_sample_id), val(father_family_id), val(father_family_position), path(father_haplotagged_bam), path(father_haplotagged_bam_index), val(father_data_type)
-        tuple val(mother_sample_id), val(mother_family_id), val(mother_family_position), path(mother_haplotagged_bam), path(mother_haplotagged_bam_index), val(mother_data_type)
+        tuple val(proband_sample_id), val(proband_family_id), val(proband_family_position), path(proband_bam, stageAs: 'proband.bam'), path(proband_bam_index, stageAs: 'proband.bam.bai'), val(proband_data_type)
+        tuple val(father_sample_id), val(father_family_id), val(father_family_position), path(father_bam, stageAs: 'father.bam'), path(father_bam_index, stageAs: 'father.bam.bai'), val(father_data_type)
+        tuple val(mother_sample_id), val(mother_family_id), val(mother_family_position), path(mother_bam, stageAs: 'mother.bam'), path(mother_bam_index, stageAs: 'mother.bam.bai'), val(mother_data_type)
         path ref
         path ref_index
 
     output:
-        tuple val(proband_sample_id), val(proband_family_id), val(proband_family_position), path(proband_haplotagged_bam), path(proband_haplotagged_bam_index), val(proband_data_type)
-        tuple val(father_sample_id), val(father_family_id), val(father_family_position), path(father_haplotagged_bam), path(father_haplotagged_bam_index), val(father_data_type)
-        tuple val(mother_sample_id), val(mother_family_id), val(mother_family_position), path(mother_haplotagged_bam), path(mother_haplotagged_bam_index), val(mother_data_type)
+        tuple val(proband_sample_id), val(proband_family_id), val(proband_family_position), path(proband_bam), path(proband_bam_index), val(proband_data_type)
+        tuple val(father_sample_id), val(father_family_id), val(father_family_position), path(father_bam), path(father_bam_index), val(father_data_type)
+        tuple val(mother_sample_id), val(mother_family_id), val(mother_family_position), path(mother_bam), path(mother_bam_index), val(mother_data_type)
         tuple env(make_examples_cs_args), env(make_examples_calling_args), env(call_variants_proband_args), env(call_variants_father_args), env(call_variants_mother_args)
         
     script:
@@ -644,7 +670,7 @@ process deeptrio_dry_run {
         """
         run_deeptrio --model_type=${model} --ref=${ref} \
             --sample_name_child=${proband_sample_id} --sample_name_parent1=${father_sample_id} --sample_name_parent2=${mother_sample_id} \
-            --reads_child=${proband_haplotagged_bam} --reads_parent1=${father_haplotagged_bam} --reads_parent2=${mother_haplotagged_bam} \
+            --reads_child=${proband_bam} --reads_parent1=${father_bam} --reads_parent2=${mother_bam} \
             --output_vcf_child=child.vcf.gz --output_vcf_parent1=parent1.vcf.gz --output_vcf_parent2=parent2.vcf.gz \
             --output_gvcf_child=child.g.vcf.gz --output_gvcf_parent1=parent1.g.vcf.gz --output_gvcf_parent2=parent2.g.vcf.gz \
             --dry_run=true > commands.txt
@@ -673,27 +699,27 @@ process deeptrio_dry_run {
 process deeptrio_make_examples {
 
     input:
-        tuple val(proband_sample_id), val(proband_family_id), val(proband_family_position), path(proband_haplotagged_bam), path(proband_haplotagged_bam_index), val(proband_data_type)
-        tuple val(father_sample_id), val(father_family_id), val(father_family_position), path(father_haplotagged_bam), path(father_haplotagged_bam_index), val(father_data_type)
-        tuple val(mother_sample_id), val(mother_family_id), val(mother_family_position), path(mother_haplotagged_bam), path(mother_haplotagged_bam_index), val(mother_data_type)
+        tuple val(proband_sample_id), val(proband_family_id), val(proband_family_position), path(proband_bam, stageAs: 'proband.bam'), path(proband_bam_index, stageAs: 'proband.bam.bai'), val(proband_data_type)
+        tuple val(father_sample_id), val(father_family_id), val(father_family_position), path(father_bam, stageAs: 'father.bam'), path(father_bam_index, stageAs: 'father.bam.bai'), val(father_data_type)
+        tuple val(mother_sample_id), val(mother_family_id), val(mother_family_position), path(mother_bam, stageAs: 'mother.bam'), path(mother_bam_index, stageAs: 'mother.bam.bai'), val(mother_data_type)
         tuple val(make_examples_cs_args), val(make_examples_calling_args), val(call_variants_proband_args), val(call_variants_father_args), val(call_variants_mother_args)
         path ref
         path ref_index
 
     output:
-        tuple val(proband_sample_id), val(proband_family_id), val(proband_family_position), path(proband_haplotagged_bam), path(proband_haplotagged_bam_index), path("make_examples_child.*.gz"), path("gvcf_child.*.gz"), path("make_examples_child_call_variant_outputs.*.gz"), path("*.example_info.json"), val(call_variants_proband_args), emit: proband
-        tuple val(father_sample_id), val(father_family_id), val(father_family_position), path(father_haplotagged_bam), path(father_haplotagged_bam_index), path("make_examples_parent1.*.gz"), path("gvcf_parent1.*.gz"), path("make_examples_parent1_call_variant_outputs.*.gz"), path("*.example_info.json"), val(call_variants_father_args), emit: father
-        tuple val(mother_sample_id), val(mother_family_id), val(mother_family_position), path(mother_haplotagged_bam), path(mother_haplotagged_bam_index), path("make_examples_parent2.*.gz"), path("gvcf_parent2.*.gz"), path("make_examples_parent2_call_variant_outputs.*.gz"), path("*.example_info.json"), val(call_variants_mother_args), emit: mother
+        tuple val(proband_sample_id), val(proband_family_id), val(proband_family_position), path(proband_bam), path(proband_bam_index), path("make_examples_child.*.gz"), path("gvcf_child.*.gz"), path("make_examples_child_call_variant_outputs.*.gz"), path("*.example_info.json"), val(call_variants_proband_args), emit: proband
+        tuple val(father_sample_id), val(father_family_id), val(father_family_position), path(father_bam), path(father_bam_index), path("make_examples_parent1.*.gz"), path("gvcf_parent1.*.gz"), path("make_examples_parent1_call_variant_outputs.*.gz"), path("*.example_info.json"), val(call_variants_father_args), emit: father
+        tuple val(mother_sample_id), val(mother_family_id), val(mother_family_position), path(mother_bam), path(mother_bam_index), path("make_examples_parent2.*.gz"), path("gvcf_parent2.*.gz"), path("make_examples_parent2_call_variant_outputs.*.gz"), path("*.example_info.json"), val(call_variants_mother_args), emit: mother
 
     script:
         """
         seq 0 ${task.cpus - 1} | parallel -q --halt 2 --line-buffer make_examples \\
-            --ref "${ref}" --sample_name "${proband_sample_id}" --reads "${proband_haplotagged_bam}" --sample_name_parent1 "${father_sample_id}" --reads_parent1 "${father_haplotagged_bam}" \\
-            --sample_name_parent2 "${mother_sample_id}" --reads_parent2 "${mother_haplotagged_bam}" --examples "make_examples.tfrecord@${task.cpus}.gz" --gvcf "gvcf.tfrecord@${task.cpus}.gz" --candidate_positions "candidate_positions@${task.cpus}.gz" ${make_examples_cs_args}
+            --ref "${ref}" --sample_name "${proband_sample_id}" --reads "${proband_bam}" --sample_name_parent1 "${father_sample_id}" --reads_parent1 "${father_bam}" \\
+            --sample_name_parent2 "${mother_sample_id}" --reads_parent2 "${mother_bam}" --examples "make_examples.tfrecord@${task.cpus}.gz" --gvcf "gvcf.tfrecord@${task.cpus}.gz" --candidate_positions "candidate_positions@${task.cpus}.gz" ${make_examples_cs_args}
         
         seq 0 ${task.cpus - 1} | parallel -q --halt 2 --line-buffer make_examples \\
-            --ref "${ref}" --sample_name "${proband_sample_id}" --reads "${proband_haplotagged_bam}" --sample_name_parent1 "${father_sample_id}" --reads_parent1 "${father_haplotagged_bam}" \\
-            --sample_name_parent2 "${mother_sample_id}" --reads_parent2 "${mother_haplotagged_bam}" --examples "make_examples.tfrecord@${task.cpus}.gz" --gvcf "gvcf.tfrecord@${task.cpus}.gz" --candidate_positions "candidate_positions@${task.cpus}.gz" ${make_examples_calling_args}
+            --ref "${ref}" --sample_name "${proband_sample_id}" --reads "${proband_bam}" --sample_name_parent1 "${father_sample_id}" --reads_parent1 "${father_bam}" \\
+            --sample_name_parent2 "${mother_sample_id}" --reads_parent2 "${mother_bam}" --examples "make_examples.tfrecord@${task.cpus}.gz" --gvcf "gvcf.tfrecord@${task.cpus}.gz" --candidate_positions "candidate_positions@${task.cpus}.gz" ${make_examples_calling_args}
         """
 
     stub:
@@ -715,10 +741,10 @@ process deeptrio_make_examples {
 process deeptrio_call_variants {
 
     input:
-        tuple val(sample_id), val(family_id), val(family_position), path(haplotagged_bam), path(haplotagged_bam_index), path(make_examples), val(gvcf), val(cvo), path(example_info), val(call_variants_args)
+        tuple val(sample_id), val(family_id), val(family_position), path(bam), path(bam_index), path(make_examples), val(gvcf), val(cvo), path(example_info), val(call_variants_args)
 
     output:
-        tuple val(sample_id), val(family_id), val(family_position), path(haplotagged_bam), path(haplotagged_bam_index), path("call_variants_output*.gz"), val(gvcf), val(cvo)
+        tuple val(sample_id), val(family_id), val(family_position), path(bam), path(bam_index), path("call_variants_output*.gz"), val(gvcf), val(cvo)
 
     script:
         def matcher = make_examples[0].baseName =~ /^(.+)-\d{5}-of-(\d{5})$/
@@ -738,12 +764,12 @@ process deeptrio_call_variants {
 process deeptrio_postprocessing {
     
     input:
-        tuple val(sample_id), val(family_id), val(family_position), path(haplotagged_bam), path(haplotagged_bam_index), path(call_variants), path(gvcf), path(cvo)
+        tuple val(sample_id), val(family_id), val(family_position), path(bam), path(bam_index), path(call_variants), path(gvcf), path(cvo)
         path ref
         path ref_index
 
     output:
-        tuple val(sample_id), val(family_id), val(family_position), path(haplotagged_bam), path(haplotagged_bam_index), path("${family_position}_snp_indel.g.vcf.gz")
+        tuple val(sample_id), val(family_id), val(family_position), path(bam), path(bam_index), path("${family_position}_snp_indel.g.vcf.gz")
 
     script:
         def gvcf_matcher = gvcf[0].baseName =~ /^(.+)-\d{5}-of-(\d{5})$/
@@ -2088,18 +2114,16 @@ workflow {
         snp_indel_split_vcf_bam = split_multiallele(snp_indel_vcf_bam, ref_file, ref_index_file)
         // phasing
         (snp_indel_split_phased_vcf_bam, snp_indel_split_phased_vcf, phased_read_list) = whatshap_phase(snp_indel_split_vcf_bam, ref_file, ref_index_file, outdir, outdir2, ref_name, snp_indel_caller)
-        // haplotagging
-        (haplotagged_bam, haplotagged_bam_fam, haplotagged_tsv) = whatshap_haplotag(snp_indel_split_phased_vcf_bam.join(family_position_ch, by: [0,1]), ref_file, ref_index_file, outdir, outdir2, ref_name)
-        // base mod analysis
-        if (analyse_base_mods == 'yes') {
-            minimod(haplotagged_bam.join(data_type_ch, by: [0,1]), ref_file, ref_index_file, outdir, outdir2, ref_name)
-        }
-        // somalier extract (relate follows in duo/trio mode)
-        if (check_relatedness == 'yes') {
-            somalier_files = somalier_extract(haplotagged_bam, ref_file, ref_index_file, sites_file, outdir, outdir2, ref_name)
+        // haplotagging (in duo/trio mode bams are haplotagged with the joint phased vcf further down)
+        if (mode == 'singleton') {
+            (haplotagged_bam, haplotagged_tsv) = whatshap_haplotag(snp_indel_split_phased_vcf_bam, ref_file, ref_index_file, outdir, outdir2, ref_name)
         }
         if (mode == 'trio' && snp_indel_caller == 'deeptrio') {
-            family_bam_by_position = haplotagged_bam_fam.groupTuple(by: 1).transpose()
+            family_bam_by_position = bam
+                .join(family_position_ch, by: [0,1])
+                .map { sample_id, family_id, bam_file, bam_index, family_position -> tuple(sample_id, family_id, family_position, bam_file, bam_index) }
+                .groupTuple(by: 1)
+                .transpose()
             proband_bam = family_bam_by_position.filter { tuple -> tuple[2].contains("proband") }
             father_bam = family_bam_by_position.filter { tuple -> tuple[2].contains("father") }
             mother_bam = family_bam_by_position.filter { tuple -> tuple[2].contains("mother") }
@@ -2127,8 +2151,30 @@ workflow {
                     .groupTuple(by: 1)
                     .map(group_to_proband)
             }
-            // somalier relate
-            if (check_relatedness == 'yes') {
+            // gvcf merging
+            joint_snp_indel_bcf_bam = glnexus(family_gvcf_bam, snp_indel_caller, clair3_config_file)
+            joint_snp_indel_vcf_bam = glnexus_post_processing(joint_snp_indel_bcf_bam)
+            // joint split multiallelic variants
+            joint_snp_indel_split_vcf_bam = split_multiallele_family(joint_snp_indel_vcf_bam, ref_file, ref_index_file)
+            // joint phasing
+            (joint_snp_indel_phased_vcf, joint_phased_read_list) = whatshap_phase_family(joint_snp_indel_split_vcf_bam, ref_file, ref_index_file, outdir, outdir2, ref_name, snp_indel_caller)
+        }
+        if (mode in ['duo', 'trio']) {
+            // haplotagging with the joint phased vcf
+            joint_haplotag_input = bam
+                .map { sample_id, family_id, bam_file, bam_index -> tuple(family_id, sample_id, bam_file, bam_index) }
+                .combine(joint_phased_read_list.map { family_id, vcf, vcf_index, read_list, stats -> tuple(family_id, vcf, vcf_index) }, by: 0)
+                .map { family_id, sample_id, bam_file, bam_index, vcf, vcf_index -> tuple(sample_id, family_id, bam_file, bam_index, vcf, vcf_index) }
+            (haplotagged_bam, haplotagged_tsv) = whatshap_haplotag_family(joint_haplotag_input, ref_file, ref_index_file, outdir, outdir2, ref_name)
+        }
+        // base mod analysis
+        if (analyse_base_mods == 'yes') {
+            minimod(haplotagged_bam.join(data_type_ch, by: [0,1]), ref_file, ref_index_file, outdir, outdir2, ref_name)
+        }
+        // somalier extract (relate follows in duo/trio mode)
+        if (check_relatedness == 'yes') {
+            somalier_files = somalier_extract(haplotagged_bam, ref_file, ref_index_file, sites_file, outdir, outdir2, ref_name)
+            if (mode in ['duo', 'trio']) {
                 somalier_relate_input = somalier_files
                     .join(family_position_ch, by: [0,1])
                     .join(sex_ch, by: [0,1])
@@ -2140,13 +2186,6 @@ workflow {
                     }
                 somalier_relate(somalier_relate_input, outdir, outdir2, ref_name)
             }
-            // gvcf merging
-            joint_snp_indel_bcf_bam = glnexus(family_gvcf_bam, snp_indel_caller, clair3_config_file)
-            joint_snp_indel_vcf_bam = glnexus_post_processing(joint_snp_indel_bcf_bam)
-            // joint split multiallelic variants
-            joint_snp_indel_split_vcf_bam = split_multiallele_family(joint_snp_indel_vcf_bam, ref_file, ref_index_file)
-            // joint phasing
-            (joint_snp_indel_phased_vcf, joint_phased_read_list) = whatshap_phase_family(joint_snp_indel_split_vcf_bam, ref_file, ref_index_file, outdir, outdir2, ref_name, snp_indel_caller)
         }
         // sv calling
         sv_vcf_fam = sniffles(haplotagged_bam.join(family_position_ch, by: [0,1]).join(regions_of_interest_ch, by: [0,1]), ref_file, ref_index_file, tandem_repeat_file, outdir, outdir2, ref_name, sv_mapq)

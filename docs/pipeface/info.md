@@ -66,7 +66,8 @@ joint_sv_annotation("Joint structural variant annotation (hg38 and chm13)")
 sv_repeat_annotation("Structural variant repeat annotation (hg38 and chm13)")
 puzzleapp_preprocessing("Puzzleapp preprocessing (hg38 only)")
 
-input_data-.->alignment-.->snp_indel_calling-.->split_multiallele-.->snp_indel_phasing-.->haplotagging-.->sv_calling
+input_data-.->alignment-.->snp_indel_calling-.->split_multiallele-.->snp_indel_phasing
+joint_snp_indel_phasing-.->haplotagging-.->sv_calling
 alignment-.->depth
 alignment-.->somatic_calling
 alignment-.->haplotagging
@@ -109,7 +110,8 @@ joint_sv_annotation("Joint structural variant annotation (hg38 and chm13)")
 sv_repeat_annotation("Structural variant repeat annotation (hg38 and chm13)")
 puzzleapp_preprocessing("Puzzleapp preprocessing (hg38 only)")
 
-input_data-.->alignment-.->snp_indel_calling-.->split_multiallele-.->snp_indel_phasing-.->haplotagging-.->sv_calling
+input_data-.->alignment-.->snp_indel_calling-.->split_multiallele-.->snp_indel_phasing
+joint_snp_indel_phasing-.->haplotagging-.->sv_calling
 alignment-.->depth
 alignment-.->somatic_calling
 alignment-.->haplotagging
@@ -117,7 +119,8 @@ haplotagging-.->calculate_base_mod_freqs
 haplotagging-.->tr_calling
 haplotagging-.->joint_tr_calling
 haplotagging-.->joint_somalier
-snp_indel_phasing-.->joint_snp_indel_calling-.->gvcf_merging-.->joint_split_multiallele-.->joint_snp_indel_phasing-.->joint_snp_indel_annotation-.->puzzleapp_preprocessing
+snp_indel_calling-.->gvcf_merging
+alignment-.->joint_snp_indel_calling-.->gvcf_merging-.->joint_split_multiallele-.->joint_snp_indel_phasing-.->joint_snp_indel_annotation-.->puzzleapp_preprocessing
 sv_calling-.->sv_vcf_merging-.->joint_sv_annotation-.->sv_repeat_annotation-.->puzzleapp_preprocessing
 depth-.->puzzleapp_preprocessing
 
@@ -186,6 +189,7 @@ depth-.->puzzleapp_preprocessing
 - Aligned, sorted and haplotagged bam
 - Alignment depth per chromosome (and per region in the case of targeted sequencing)
 - Clair3 or DeepVariant SNP/indel gVCF file
+- Phased Clair3 or DeepVariant SNP/indel VCF file
 - Joint phased Clair3 or DeepVariant SNP/indel VCF file
 - Joint phased and annotated Clair3 or DeepVariant SNP/indel VCF file (hg38 and chm13)
 - Bed and bigwig base modification frequencies for complete read set and separate haplotypes (uBAMs containing base modifications only)
@@ -203,7 +207,8 @@ depth-.->puzzleapp_preprocessing
 
 - Aligned, sorted and haplotagged bam
 - Alignment depth per chromosome (and per region in the case of targeted sequencing)
-- Clair3 or DeepTrio SNP/indel gVCF file
+- Clair3 or DeepVariant SNP/indel gVCF file
+- Phased Clair3 or DeepVariant SNP/indel VCF file
 - Joint phased Clair3 or DeepTrio SNP/indel VCF file
 - Joint phased and annotated Clair3 or DeepTrio SNP/indel VCF file (hg38 and chm13)
 - Bed and bigwig base modification frequencies for complete read set and separate haplotypes (uBAMs containing base modifications only)
