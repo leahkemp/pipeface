@@ -66,7 +66,8 @@ joint_sv_annotation("Joint structural variant annotation (hg38 and chm13)")
 sv_repeat_annotation("Structural variant repeat annotation (hg38 and chm13)")
 puzzleapp_preprocessing("Puzzleapp preprocessing (hg38 only)")
 
-input_data-.->alignment-.->snp_indel_calling-.->split_multiallele-.->snp_indel_phasing-.->haplotagging-.->sv_calling
+input_data-.->alignment-.->snp_indel_calling-.->split_multiallele-.->snp_indel_phasing
+joint_snp_indel_phasing-.->haplotagging-.->sv_calling
 alignment-.->depth
 alignment-.->somatic_calling
 alignment-.->haplotagging
@@ -109,7 +110,8 @@ joint_sv_annotation("Joint structural variant annotation (hg38 and chm13)")
 sv_repeat_annotation("Structural variant repeat annotation (hg38 and chm13)")
 puzzleapp_preprocessing("Puzzleapp preprocessing (hg38 only)")
 
-input_data-.->alignment-.->snp_indel_calling-.->split_multiallele-.->snp_indel_phasing-.->haplotagging-.->sv_calling
+input_data-.->alignment-.->snp_indel_calling-.->split_multiallele-.->snp_indel_phasing
+joint_snp_indel_phasing-.->haplotagging-.->sv_calling
 alignment-.->depth
 alignment-.->somatic_calling
 alignment-.->haplotagging
@@ -117,7 +119,8 @@ haplotagging-.->calculate_base_mod_freqs
 haplotagging-.->tr_calling
 haplotagging-.->joint_tr_calling
 haplotagging-.->joint_somalier
-snp_indel_phasing-.->joint_snp_indel_calling-.->gvcf_merging-.->joint_split_multiallele-.->joint_snp_indel_phasing-.->joint_snp_indel_annotation-.->puzzleapp_preprocessing
+snp_indel_calling-.->gvcf_merging
+alignment-.->joint_snp_indel_calling-.->gvcf_merging-.->joint_split_multiallele-.->joint_snp_indel_phasing-.->joint_snp_indel_annotation-.->puzzleapp_preprocessing
 sv_calling-.->sv_vcf_merging-.->joint_sv_annotation-.->sv_repeat_annotation-.->puzzleapp_preprocessing
 depth-.->puzzleapp_preprocessing
 
@@ -136,7 +139,7 @@ depth-.->puzzleapp_preprocessing
 - [Clair3](https://github.com/HKU-BAL/Clair3) or [DeepVariant](https://github.com/google/deepvariant)/[DeepTrio](https://github.com/google/deepvariant/blob/r1.10/docs/deeptrio-details.md)
 - [WhatsHap](https://github.com/whatshap/whatshap)
 - [GLnexus](https://github.com/dnanexus-rnd/GLnexus)
-- [Sniffles2](https://github.com/fritzsedlazeck/Sniffles) and/or [cuteSV](https://github.com/tjiangHIT/cuteSV)
+- [Sniffles2](https://github.com/fritzsedlazeck/Sniffles)
 - [Jasmine (customised)](https://github.com/bioinfomethods/Jasmine)
 - [somalier](https://github.com/brentp/somalier)
 - [mosdepth](https://github.com/brentp/mosdepth)
@@ -174,48 +177,51 @@ depth-.->puzzleapp_preprocessing
 - Clair3 or DeepVariant SNP/indel gVCF file
 - Bed and bigwig base modification frequencies for complete read set and separate haplotypes (uBAMs containing base modifications only)
 - Phased tandem repeat VCF file
-- Phased Sniffles2 and/or un-phased cuteSV SV VCF file
-- Phased and annotated (VEP + SVscanner) Sniffles2 and/or un-phased and annotated cuteSV SV VCF file (hg38 and chm13)
+- Phased SV VCF file
+- Phased and annotated SV VCF file (hg38 and chm13)
 - SVscanner text diagrams of the repeat elements annotated in each SV (hg38 and chm13)
 - Puzzleapp SNP/indel and SV TSV files and coverage/VAF quality control HTML file (hg38 only)
 - Somalier extracted files
-- ClairS-TO somatic SNV/indel VCF files
+- Somatic SNV/indel VCF files
 
 ### Duo
 
 - Aligned, sorted and haplotagged bam
 - Alignment depth per chromosome (and per region in the case of targeted sequencing)
 - Clair3 or DeepVariant SNP/indel gVCF file
+- Phased Clair3 or DeepVariant SNP/indel VCF file
 - Joint phased Clair3 or DeepVariant SNP/indel VCF file
 - Joint phased and annotated Clair3 or DeepVariant SNP/indel VCF file (hg38 and chm13)
 - Bed and bigwig base modification frequencies for complete read set and separate haplotypes (uBAMs containing base modifications only)
 - Phased tandem repeat VCF file
-- Joint phased Sniffles2 and/or un-phased cuteSV SV VCF file
-- Joint phased and annotated (VEP + SVscanner) Sniffles2 and/or un-phased and annotated cuteSV SV VCF file (hg38 and chm13)
+- Joint phased SV VCF file
+- Joint phased and annotated SV VCF file (hg38 and chm13)
 - SVscanner text diagrams of the repeat elements annotated in each joint SV (hg38 and chm13)
 - Puzzleapp joint SNP/indel and SV TSV files and coverage/VAF quality control HTML file (hg38 only)
 - Joint phased tandem repeat VCF file
 - Somalier extracted files
 - Joint relatedness and quality control somalier TSV and HTML files
-- ClairS-TO somatic SNV/indel VCF files
+- Somatic SNV/indel VCF files
 
 ### Trio
 
 - Aligned, sorted and haplotagged bam
 - Alignment depth per chromosome (and per region in the case of targeted sequencing)
-- Clair3 or DeepTrio SNP/indel gVCF file
+- Clair3 or DeepVariant SNP/indel gVCF file
+- DeepTrio SNP/indel gVCF file
+- Phased Clair3 or DeepVariant SNP/indel VCF file
 - Joint phased Clair3 or DeepTrio SNP/indel VCF file
 - Joint phased and annotated Clair3 or DeepTrio SNP/indel VCF file (hg38 and chm13)
 - Bed and bigwig base modification frequencies for complete read set and separate haplotypes (uBAMs containing base modifications only)
 - Phased tandem repeat VCF file
-- Joint phased Sniffles2 and/or un-phased cuteSV SV VCF file
-- Joint phased and annotated (VEP + SVscanner) Sniffles2 and/or un-phased and annotated cuteSV SV VCF file (hg38 and chm13)
+- Joint phased SV VCF file
+- Joint phased and annotated SV VCF file (hg38 and chm13)
 - SVscanner text diagrams of the repeat elements annotated in each joint SV (hg38 and chm13)
 - Puzzleapp joint SNP/indel and SV TSV files and coverage/VAF quality control HTML file (hg38 only)
 - Joint phased tandem repeat VCF file
 - Somalier extracted files
 - Joint relatedness and quality control somalier TSV and HTML files
-- ClairS-TO somatic SNV/indel VCF files
+- Somatic SNV/indel VCF files
 
 > [!NOTE]
 > - Running DeepVariant/DeepTrio on ONT data assumes r10 data
@@ -249,4 +255,5 @@ chm13:
 ## Haploid Aware Mode
 
 - Enables correct handling of the haploid nature of chrX and chrY for XY samples, along with PAR regions
+- Applies to SNP/indel and tandem repeat calling
 - Only supported for singletons at the moment

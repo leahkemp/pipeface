@@ -1,7 +1,7 @@
 nextflow.enable.dsl=2
 
 // tag popface version
-def popface_version = "0.13.0"
+def popface_version = "0.14.0"
 
 // set defaults for undocumented params
 params.outdir2 = ""
@@ -10,10 +10,10 @@ params.chunks = 5
 
 process scrape_settings {
 
-    publishDir "$outdir/$pop_id/$outdir2", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "$pop_id.$filename" }, pattern: '*popface*'
+    publishDir "${outdir}/${pop_id}/${outdir2}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${pop_id}.${filename}" }, pattern: '*popface*'
 
     input:
-        tuple val(pop_id), val(sample_ids), val(related), val(family_positions), val(gvcfs), val(bams), val(sniffles), val(cutesv), val(somaliers), val(data_type)
+        tuple val(pop_id), val(sample_ids), val(related), val(family_positions), val(gvcfs), val(bams), val(sniffles), val(somaliers), val(data_type)
         val popface_version
         val in_data
         val ref
@@ -32,27 +32,27 @@ process scrape_settings {
     script:
         """
         {
-            echo "Popface version: $popface_version"
-            echo "Population ID: $pop_id"
-            echo "In data csv path: $in_data"
-            echo "Reference genome: $ref"
-            echo "Reference genome index: $ref_index"
-            echo "Reference name: $ref_name"
-            echo "SNP/indel caller: $snp_indel_caller"
-            echo "Tandem repeat calling: $tr_calling"
-            echo "Tandem repeat call regions: $tr_call_regions"
-            echo "Data type: $data_type"
-            echo "Related: $related"
-            echo "Annotate: $annotate"
-            echo "Outdir: $outdir"
+            echo "Popface version: ${popface_version}"
+            echo "Population ID: ${pop_id}"
+            echo "In data csv path: ${in_data}"
+            echo "Reference genome: ${ref}"
+            echo "Reference genome index: ${ref_index}"
+            echo "Reference name: ${ref_name}"
+            echo "SNP/indel caller: ${snp_indel_caller}"
+            echo "Tandem repeat calling: ${tr_calling}"
+            echo "Tandem repeat call regions: ${tr_call_regions}"
+            echo "Data type: ${data_type}"
+            echo "Related: ${related}"
+            echo "Annotate: ${annotate}"
+            echo "Outdir: ${outdir}"
         } > popface_settings.txt
-        printf "sample_id,family_position,gvcf,bam,sniffles,cutesv,somalier\\n" > popface_input_files.csv
-        NAMES=(sample_ids family_positions gvcfs bams sniffles cutesv somaliers)
-        VALUES=("$sample_ids" "$family_positions" "$gvcfs" "$bams" "$sniffles" "$cutesv" "$somaliers")
+        printf "sample_id,family_position,gvcf,bam,sniffles,somalier\\n" > popface_input_files.csv
+        NAMES=(sample_ids family_positions gvcfs bams sniffles somaliers)
+        VALUES=("${sample_ids}" "${family_positions}" "${gvcfs}" "${bams}" "${sniffles}" "${somaliers}")
         for i in \${!NAMES[@]}; do
             printf "%s\n" "\${VALUES[\$i]}" | sed "s/\\[//g; s/\\]//g; s/, /\\n/g" > "\${NAMES[\$i]}.txt"
         done
-        paste -d',' sample_ids.txt family_positions.txt gvcfs.txt bams.txt sniffles.txt cutesv.txt somaliers.txt >> popface_input_files.csv
+        paste -d',' sample_ids.txt family_positions.txt gvcfs.txt bams.txt sniffles.txt somaliers.txt >> popface_input_files.csv
         """
 
     stub:
@@ -76,12 +76,12 @@ process glnexus_pre_processing {
         """
         # reheader to include all contigs in gvcf header even if no variants were called in a contig to avoid this issue: https://github.com/HKU-BAL/Clair3/issues/371
         {
-            bcftools view -h "$gvcf" | grep -v -E '^##contig=|^#CHROM'
-            awk '{ printf "##contig=<ID=%s,length=%s>\\n", \$1, \$2 }' "$ref_index"
-            bcftools view -h "$gvcf" | grep '#CHROM'
+            bcftools view -h "${gvcf}" | grep -v -E '^##contig=|^#CHROM'
+            awk '{ printf "##contig=<ID=%s,length=%s>\\n", \$1, \$2 }' "${ref_index}"
+            bcftools view -h "${gvcf}" | grep '#CHROM'
         } > ${sample_id}.amended.g.vcf
         # convert lower cases of soft-masked sequences to upper case to avoid this issue: https://github.com/HKU-BAL/Clair3/issues/359
-        bcftools view -H $gvcf | awk -F'\\t' -v OFS='\\t' '{ if(\$0 !~ /^#/) { \$4=toupper(\$4); \$5=toupper(\$5) } print }' >> ${sample_id}.amended.g.vcf
+        bcftools view -H ${gvcf} | awk -F'\\t' -v OFS='\\t' '{ if(\$0 !~ /^#/) { \$4=toupper(\$4); \$5=toupper(\$5) } print }' >> ${sample_id}.amended.g.vcf
         bgzip -@ ${task.cpus} ${sample_id}.amended.g.vcf
         """
 
@@ -105,12 +105,12 @@ process glnexus {
     script:
         if (snp_indel_caller == 'clair3')
         """
-        printf '%s\\n' $gvcfs > gvcf_list.txt
-        glnexus_cli --threads ${task.cpus} --mem-gbytes ${task.memory.toGiga()} --config $clair3_config --list gvcf_list.txt > snp_indel.bcf
+        printf '%s\\n' ${gvcfs} > gvcf_list.txt
+        glnexus_cli --threads ${task.cpus} --mem-gbytes ${task.memory.toGiga()} --config ${clair3_config} --list gvcf_list.txt > snp_indel.bcf
         """
         else if (snp_indel_caller == 'deepvariant')
         """
-        printf '%s\\n' $gvcfs > gvcf_list.txt
+        printf '%s\\n' ${gvcfs} > gvcf_list.txt
         glnexus_cli --threads ${task.cpus} --mem-gbytes ${task.memory.toGiga()} --config DeepVariant --list gvcf_list.txt > snp_indel.bcf
         """
 
@@ -132,7 +132,7 @@ process glnexus_post_processing {
     script:
         """
         # convert bcf to vcf, reorder since glnexus sorts samples alphabetically
-        bcftools view $joint_snp_indel_bcf | bcftools view -s ${sample_ids.join(',')} | bgzip -@ ${task.cpus} -c > snp_indel.raw.vcf.gz
+        bcftools view ${joint_snp_indel_bcf} | bcftools view -s ${sample_ids.join(',')} | bgzip -@ ${task.cpus} -c > snp_indel.raw.vcf.gz
         tabix snp_indel.raw.vcf.gz
         """
 
@@ -156,7 +156,7 @@ process split_multiallele {
 
     script:
         """
-        bcftools norm --threads ${task.cpus} -m -any -f $ref $snp_indel_vcf | bcftools sort -T ./ -Oz -o snp_indel.split.vcf.gz -
+        bcftools norm --threads ${task.cpus} -m -any -f ${ref} ${snp_indel_vcf} | bcftools sort -T ./ -Oz -o snp_indel.split.vcf.gz -
         tabix snp_indel.split.vcf.gz
         """
 
@@ -178,7 +178,7 @@ process split_vcf {
 
     script:
         """
-        bcftools view -s $sample_id $joint_snp_indel_vcf -Oz -o "${sample_id}".snp_indel.vcf.gz
+        bcftools view -s ${sample_id} ${joint_snp_indel_vcf} -Oz -o "${sample_id}".snp_indel.vcf.gz
         tabix "${sample_id}".snp_indel.vcf.gz
         """
 
@@ -192,8 +192,8 @@ process split_vcf {
 
 process whatshap_phase {
 
-    publishDir "$outdir/$pop_id/$outdir2/phasing", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "$sample_id.$ref_name.$snp_indel_caller.$filename"}, pattern: '*.read_list.txt'
-    publishDir "$outdir/$pop_id/$outdir2/phasing", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "$sample_id.$ref_name.$snp_indel_caller.$filename"}, pattern: '*.stats.gtf'
+    publishDir "${outdir}/${pop_id}/${outdir2}/phasing", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${sample_id}.${ref_name}.${snp_indel_caller}.${filename}"}, pattern: '*.read_list.txt'
+    publishDir "${outdir}/${pop_id}/${outdir2}/phasing", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${sample_id}.${ref_name}.${snp_indel_caller}.${filename}"}, pattern: '*.stats.gtf'
 
     input:
         tuple val(pop_id), val(sample_id), path(snp_indel_vcf), path(snp_indel_vcf_index), path(bam), path(bam_index)
@@ -210,9 +210,9 @@ process whatshap_phase {
 
     script:
         """
-        whatshap phase --reference $ref --output snp_indel.phased.vcf.gz --output-read-list snp_indel.phased.read_list.txt --sample $sample_id --ignore-read-groups $snp_indel_vcf $bam
+        whatshap phase --reference ${ref} --output snp_indel.phased.vcf.gz --output-read-list snp_indel.phased.read_list.txt --sample ${sample_id} --ignore-read-groups ${snp_indel_vcf} ${bam}
         tabix snp_indel.phased.vcf.gz
-        whatshap stats snp_indel.phased.vcf.gz --gtf snp_indel.phased.stats.gtf --sample $sample_id
+        whatshap stats snp_indel.phased.vcf.gz --gtf snp_indel.phased.stats.gtf --sample ${sample_id}
         ln -s snp_indel.phased.vcf.gz ${sample_id}.snp_indel.phased.vcf.gz
         ln -s snp_indel.phased.vcf.gz.tbi ${sample_id}.snp_indel.phased.vcf.gz.tbi
         """
@@ -229,7 +229,7 @@ process whatshap_phase {
 
 process merge_vcf {
 
-    publishDir "$outdir/$pop_id/$outdir2", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "$pop_id.$ref_name.$snp_indel_caller.$filename" }, pattern: 'snp_indel.phased.*'
+    publishDir "${outdir}/${pop_id}/${outdir2}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${pop_id}.${ref_name}.${snp_indel_caller}.${filename}" }, pattern: 'snp_indel.phased.*'
 
     input:
         tuple val(pop_id), path(snp_indel_phased_vcfs), path(snp_indel_phased_vcf_indices)
@@ -260,13 +260,13 @@ process merge_vcf {
 process split_sv_vcfs {
 
     input:
-        tuple val(pop_id), val(sv_caller), val(sample_ids), path(sv_vcfs), path(sv_vcf_indices)
+        tuple val(pop_id), val(sample_ids), path(sv_vcfs), path(sv_vcf_indices)
         path ref_index
         val min_gap
         val chunks
 
     output:
-        tuple val(pop_id), val(sv_caller), val(sample_ids), path("*.vcf")
+        tuple val(pop_id), val(sample_ids), path("*.vcf")
 
     script:
         """
@@ -274,7 +274,7 @@ process split_sv_vcfs {
         paste <(printf '%s\\n' ${sample_ids.join(' ')}) <(printf '%s\\n' ${sv_vcfs.join(' ')}) > sample_vcfs.tsv
 
         # get chromosome lengths
-        cut -f1,2 $ref_index > chrom_lengths.txt
+        cut -f1,2 ${ref_index} > chrom_lengths.txt
 
         # extract DEL, DUP and INS positions
         while IFS=\$'\t' read -r sample vcf; do
@@ -286,13 +286,13 @@ process split_sv_vcfs {
         # extract DEL and DUP gaps (complement of union)
         for i in del dup; do
             bedtools sort -i all_\${i}_pos.bed -g chrom_lengths.txt | bedtools merge -i - > \${i}_union.bed
-            bedtools complement -i \${i}_union.bed -g chrom_lengths.txt | awk -v min=$min_gap '(\$3 - \$2) >= min' | bedtools sort -i - -g chrom_lengths.txt | bgzip > \${i}_gaps.bed.gz
+            bedtools complement -i \${i}_union.bed -g chrom_lengths.txt | awk -v min=${min_gap} '(\$3 - \$2) >= min' | bedtools sort -i - -g chrom_lengths.txt | bgzip > \${i}_gaps.bed.gz
             tabix -p bed \${i}_gaps.bed.gz
         done
 
         # extract INS gaps (regions between consecutive INS positions exceeding min gap)
         bedtools sort -i all_ins_pos.bed -g chrom_lengths.txt \
-            | awk -v min=$min_gap '
+            | awk -v min=${min_gap} '
                 BEGIN { prev_chrom = ""; prev_end = 0 }
                 {
                     chrom = \$1; start = \$2; end = \$3
@@ -306,7 +306,7 @@ process split_sv_vcfs {
         tabix -p bed ins_gaps.bed.gz
 
         # extract INS+DUP gaps
-        bedtools intersect -a <(zcat dup_gaps.bed.gz) -b <(zcat ins_gaps.bed.gz) | awk -v min=$min_gap '(\$3 - \$2) >= min' | bedtools sort -i - -g chrom_lengths.txt | bgzip > ins_dup_gaps.bed.gz
+        bedtools intersect -a <(zcat dup_gaps.bed.gz) -b <(zcat ins_gaps.bed.gz) | awk -v min=${min_gap} '(\$3 - \$2) >= min' | bedtools sort -i - -g chrom_lengths.txt | bgzip > ins_dup_gaps.bed.gz
         tabix -p bed ins_dup_gaps.bed.gz
 
         # combine INS+DUP positions
@@ -314,12 +314,12 @@ process split_sv_vcfs {
 
         # extract chunk boundaries (pools small chunks)
         for i in del ins_dup; do
-            compute_chunks.py --gaps \${i}_gaps.bed.gz --genome chrom_lengths.txt --positions all_\${i}_pos.bed --n-chunks $chunks --min-gap $min_gap --output chunk_boundaries_\${i}.bed
+            compute_chunks.py --gaps \${i}_gaps.bed.gz --genome chrom_lengths.txt --positions all_\${i}_pos.bed --n-chunks ${chunks} --min-gap ${min_gap} --output chunk_boundaries_\${i}.bed
         done
 
         # extract BND and INV variants (they can span multiple chromosomes)
         while IFS=\$'\t' read -r sample vcf; do
-            bcftools view -i 'INFO/SVTYPE="BND" || INFO/SVTYPE="INV"' \$vcf -o \$sample.${sv_caller}.BND_INV.vcf
+            bcftools view -i 'INFO/SVTYPE="BND" || INFO/SVTYPE="INV"' \$vcf -o \$sample.sniffles.BND_INV.vcf
         done < sample_vcfs.tsv
 
         # group chunk_boundaries rows by chunk name into per-chunk regions beds
@@ -332,7 +332,7 @@ process split_sv_vcfs {
         while IFS=\$'\t' read -r sample vcf; do
             for chunk_bed in chunk_regions_del/*.bed; do
                 chunk_name=\$(basename "\$chunk_bed" .bed)
-                bcftools view -R "\$chunk_bed" -i 'INFO/SVTYPE="DEL"' \$vcf -o \$sample.${sv_caller}.DEL_\${chunk_name}.vcf
+                bcftools view -R "\$chunk_bed" -i 'INFO/SVTYPE="DEL"' \$vcf -o \$sample.sniffles.DEL_\${chunk_name}.vcf
             done
         done < sample_vcfs.tsv
 
@@ -340,7 +340,7 @@ process split_sv_vcfs {
         while IFS=\$'\t' read -r sample vcf; do
             for chunk_bed in chunk_regions_ins_dup/*.bed; do
                 chunk_name=\$(basename "\$chunk_bed" .bed)
-                bcftools view -R "\$chunk_bed" -i 'INFO/SVTYPE="INS" || INFO/SVTYPE="DUP"' \$vcf -o \$sample.${sv_caller}.INS_DUP_\${chunk_name}.vcf
+                bcftools view -R "\$chunk_bed" -i 'INFO/SVTYPE="INS" || INFO/SVTYPE="DUP"' \$vcf -o \$sample.sniffles.INS_DUP_\${chunk_name}.vcf
             done
         done < sample_vcfs.tsv
 
@@ -351,9 +351,9 @@ process split_sv_vcfs {
         touch chunk_boundaries_del.bed
         touch chunk_boundaries_ins_dup.bed
         for sample in ${sample_ids.join(' ')}; do
-            touch \$sample.${sv_caller}.BND_INV.vcf
-            touch \$sample.${sv_caller}.DEL_chunk_chr1_1.vcf
-            touch \$sample.${sv_caller}.INS_DUP_chunk_chr1_1.vcf
+            touch \$sample.sniffles.BND_INV.vcf
+            touch \$sample.sniffles.DEL_chunk_chr1_1.vcf
+            touch \$sample.sniffles.INS_DUP_chunk_chr1_1.vcf
         done
         """
 
@@ -362,73 +362,68 @@ process split_sv_vcfs {
 process jasmine {
 
     input:
-        tuple val(pop_id), val(partition), val(sv_caller), path(split_sv_vcfs), val(sample_ids), val(related)
+        tuple val(pop_id), val(partition), path(split_sv_vcfs), val(sample_ids), val(related)
         path ref
         path ref_index
 
     output:
-        tuple val(pop_id), val(sv_caller), path("${partition}.*.vcf.gz"), path("${partition}.*.vcf.gz.tbi")
+        tuple val(pop_id), path("${partition}.*.vcf.gz"), path("${partition}.*.vcf.gz.tbi")
 
     script:
-        def out_vcf = sv_caller == 'sniffles' ? 'sv.phased' : 'sv'
         // conditionally define require first flag
         def require_first_sample_optional = related == 'yes' ? '--require_first_sample' : ''
         """
         # create file list in in_data_popface.csv row order (sample_ids are pre-sorted by csv index)
         for SAMPLE in ${sample_ids.join(' ')}; do
-            realpath \${SAMPLE}.${sv_caller}.${partition}.vcf >> vcfs.txt
+            realpath \${SAMPLE}.sniffles.${partition}.vcf >> vcfs.txt
         done
         # cap the java heap at the allocation so the jvm collects rather than growing to the node's memory
         export JAVA_TOOL_OPTIONS="-Xmx${task.memory.toGiga() - 2}g"
         # note. jasmine threads is specfically set to 1 due this issue: https://github.com/mkirsche/Jasmine/issues/49
-        jasmine threads=1 out_dir=./ genome_file=$ref file_list=vcfs.txt out_file=${partition}.${out_vcf}.tmp.vcf min_support=1 --mark_specific spec_reads=7 spec_len=20 --pre_normalize --output_genotypes --centroid_merging --dup_to_ins --normalize_type $require_first_sample_optional --default_zero_genotype
+        jasmine threads=1 out_dir=./ genome_file=${ref} file_list=vcfs.txt out_file=${partition}.sv.phased.tmp.vcf min_support=1 --mark_specific spec_reads=7 spec_len=20 --pre_normalize --output_genotypes --centroid_merging --dup_to_ins --normalize_type ${require_first_sample_optional} --default_zero_genotype
         # fix vcf header (remove prefix to sample names that jasmine adds), sort, compress and index
-        sed -E '/^#CHROM/ s/\t[0-9]+_/\t/g' ${partition}.${out_vcf}.tmp.vcf | bcftools sort -T ./ -Oz -o ${partition}.${out_vcf}.vcf.gz -
-        tabix ${partition}.${out_vcf}.vcf.gz
+        sed -E '/^#CHROM/ s/\t[0-9]+_/\t/g' ${partition}.sv.phased.tmp.vcf | bcftools sort -T ./ -Oz -o ${partition}.sv.phased.vcf.gz -
+        tabix ${partition}.sv.phased.vcf.gz
         """
 
     stub:
-        def out_vcf = sv_caller == 'sniffles' ? 'sv.phased' : 'sv'
         """
-        touch ${partition}.${out_vcf}.vcf.gz
-        touch ${partition}.${out_vcf}.vcf.gz.tbi
+        touch ${partition}.sv.phased.vcf.gz
+        touch ${partition}.sv.phased.vcf.gz.tbi
         """
 
 }
 
 process concat_sv_vcf {
 
-    publishDir "$outdir/$pop_id/$outdir2", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "$pop_id.$ref_name.${sv_caller}.jasmine.$filename"}, pattern: 'sv.*vcf.gz*'
+    publishDir "${outdir}/${pop_id}/${outdir2}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${pop_id}.${ref_name}.sniffles.jasmine.${filename}"}, pattern: 'sv.*vcf.gz*'
 
     input:
-        tuple val(pop_id), val(sv_caller), path(sv_vcfs), path(sv_vcf_indices)
+        tuple val(pop_id), path(sv_vcfs), path(sv_vcf_indices)
         val outdir
         val outdir2
         val ref_name
 
     output:
-        tuple val(pop_id), val(sv_caller), path("sv.*vcf.gz"), path("sv.*vcf.gz.tbi")
+        tuple val(pop_id), path("sv.*vcf.gz"), path("sv.*vcf.gz.tbi")
 
     script:
-        // conditionally define output sv caller specific filename
-        def out_vcf = sv_caller == 'sniffles' ? 'sv.phased' : 'sv'
         """
-        bcftools concat -a *sv*.vcf.gz --threads ${task.cpus} | bcftools sort -T ./ -Oz -o ${out_vcf}.vcf.gz -
-        tabix ${out_vcf}.vcf.gz
+        bcftools concat -a *sv*.vcf.gz --threads ${task.cpus} | bcftools sort -T ./ -Oz -o sv.phased.vcf.gz -
+        tabix sv.phased.vcf.gz
         """
 
     stub:
-        def out_vcf = sv_caller == 'sniffles' ? 'sv.phased' : 'sv'
         """
-        touch ${out_vcf}.vcf.gz
-        touch ${out_vcf}.vcf.gz.tbi
+        touch sv.phased.vcf.gz
+        touch sv.phased.vcf.gz.tbi
         """
 
 }
 
 process somalier {
 
-    publishDir "$outdir/$pop_id/$outdir2", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "$pop_id.$ref_name.$filename" }, pattern: 'somalier*'
+    publishDir "${outdir}/${pop_id}/${outdir2}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${pop_id}.${ref_name}.${filename}" }, pattern: 'somalier*'
 
     input:
         tuple val(pop_id), val(sample_ids), val(family_positions), val(related), path(somalier_files)
@@ -452,7 +447,7 @@ process somalier {
         }.join(' ')
         """
         printf '%s\\n' ${ped_lines} > somalier.ped
-        somalier relate --ped somalier.ped $somalier_files
+        somalier relate --ped somalier.ped ${somalier_files}
         """
 
     stub:
@@ -474,7 +469,7 @@ process longtr_pre_processing {
 
     script:
         """
-        split -l 10000 $tr_call_regions split. --additional-suffix=.bed
+        split -l 10000 ${tr_call_regions} split. --additional-suffix=.bed
         """
 
     stub:
@@ -500,8 +495,8 @@ process longtr {
         // define alignment parameters for ONT to account for higher incidence of indels in homopolymers (defaults are tailored to pacbio hifi)
         def alignment_params_optional = data_type == 'ont' ? "--alignment-params -1.0,-0.458675,-1.0,-0.458675,-0.00005800168,-1,-1" : ''
         """
-        ID=\$(echo $split_bed | sed 's/split.//;s/.bed//')
-        LongTR --bams $bams_csv --bam-samps $samples_csv --bam-libs $samples_csv --fasta $ref --regions $split_bed --tr-vcf tr.\${ID}.vcf.gz --phased-bam --output-gls --output-pls --output-phased-gls --output-filter $alignment_params_optional --log longtr.log
+        ID=\$(echo ${split_bed} | sed 's/split.//;s/.bed//')
+        LongTR --bams ${bams_csv} --bam-samps ${samples_csv} --bam-libs ${samples_csv} --fasta ${ref} --regions ${split_bed} --tr-vcf tr.\${ID}.vcf.gz --phased-bam --output-gls --output-pls --output-phased-gls --output-filter ${alignment_params_optional} --log longtr.log
         tabix tr.\${ID}.vcf.gz
         """
 
@@ -515,7 +510,7 @@ process longtr {
 
 process concat_tr_vcf {
 
-    publishDir "$outdir/$pop_id/$outdir2", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "$pop_id.${ref_name}.longtr.$filename" }, pattern: 'tr.vcf.gz*'
+    publishDir "${outdir}/${pop_id}/${outdir2}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${pop_id}.${ref_name}.longtr.${filename}" }, pattern: 'tr.vcf.gz*'
 
     input:
         tuple val(pop_id), val(sample_ids), path(tr_vcfs), path(tr_vcf_indices)
@@ -558,7 +553,7 @@ process list_chromosomes {
 
     script:
         """
-        tabix -l $joint_snp_indel_phased_vcf > chromosomes.txt
+        tabix -l ${joint_snp_indel_phased_vcf} > chromosomes.txt
         """
 
     stub:
@@ -590,11 +585,11 @@ process spliceai_snp_indel {
         def indel_db = ref_name == "hg38" ? spliceai_indel_db : spliceai_indel_chm13_db
         """
         # snv scores first, indel scores layered on top (the two databases cover disjoint variants)
-        tabix -h $joint_snp_indel_phased_vcf $chr | bgzip -@ ${task.cpus} > ${chr}.snp_indel.phased.vcf.gz
+        tabix -h ${joint_snp_indel_phased_vcf} ${chr} | bgzip -@ ${task.cpus} > ${chr}.snp_indel.phased.vcf.gz
         tabix ${chr}.snp_indel.phased.vcf.gz
-        bcftools annotate --threads ${task.cpus} --pair-logic exact -a $snv_db -c INFO/SpliceAI ${chr}.snp_indel.phased.vcf.gz -Oz -o ${chr}.snp_indel.phased.spliceai.snv.vcf.gz
+        bcftools annotate --threads ${task.cpus} --pair-logic exact -a ${snv_db} -c INFO/SpliceAI ${chr}.snp_indel.phased.vcf.gz -Oz -o ${chr}.snp_indel.phased.spliceai.snv.vcf.gz
         bcftools index --threads ${task.cpus} -t ${chr}.snp_indel.phased.spliceai.snv.vcf.gz
-        bcftools annotate --threads ${task.cpus} --pair-logic exact -a $indel_db -c INFO/SpliceAI ${chr}.snp_indel.phased.spliceai.snv.vcf.gz -Oz -o ${chr}.snp_indel.phased.spliceai.vcf.gz
+        bcftools annotate --threads ${task.cpus} --pair-logic exact -a ${indel_db} -c INFO/SpliceAI ${chr}.snp_indel.phased.spliceai.snv.vcf.gz -Oz -o ${chr}.snp_indel.phased.spliceai.vcf.gz
         """
 
     stub:
@@ -639,23 +634,23 @@ process vep_snp_indel {
     script:
         if (ref_name == "hg38")
         """
-        vep -i $snp_indel_spliceai_vcf -o ${chr}.snp_indel.phased.annotated.vcf.gz --format vcf --vcf --fasta $ref --dir $vep_db --assembly GRCh38 --species homo_sapiens --cache --offline --merged \
+        vep -i ${snp_indel_spliceai_vcf} -o ${chr}.snp_indel.phased.annotated.vcf.gz --format vcf --vcf --fasta ${ref} --dir ${vep_db} --assembly GRCh38 --species homo_sapiens --cache --offline --merged \
         --sift b --polyphen b --symbol --hgvs --hgvsg --uploaded_allele --check_existing --filter_common --distance 0 --nearest gene --canonical --mane --pick \
         --fork ${task.cpus} --no_stats --compress_output bgzip --dont_skip \
-        --plugin REVEL,file=$revel_db --custom file=$gnomad_db,short_name=gnomAD,format=vcf,type=exact,fields=AF_joint%AF_exomes%AF_genomes%nhomalt_joint%nhomalt_exomes%nhomalt_genomes \
-        --custom file=$clinvar_db,short_name=ClinVar,format=vcf,type=exact,coords=0,fields=CLNSIG \
-        --plugin CADD,snv=$cadd_snv_db,indels=$cadd_indel_db \
-        --plugin AlphaMissense,file=$alphamissense_db
+        --plugin REVEL,file=${revel_db} --custom file=${gnomad_db},short_name=gnomAD,format=vcf,type=exact,fields=AF_joint%AF_exomes%AF_genomes%nhomalt_joint%nhomalt_exomes%nhomalt_genomes \
+        --custom file=${clinvar_db},short_name=ClinVar,format=vcf,type=exact,coords=0,fields=CLNSIG \
+        --plugin CADD,snv=${cadd_snv_db},indels=${cadd_indel_db} \
+        --plugin AlphaMissense,file=${alphamissense_db}
         tabix ${chr}.snp_indel.phased.annotated.vcf.gz
         """
         else if (ref_name == "chm13")
         """
-        vep -i $snp_indel_spliceai_vcf -o ${chr}.snp_indel.phased.annotated.vcf.gz --format vcf --vcf --fasta $ref --gff $vep_gff --assembly T2T-CHM13v2 --species homo_sapiens \
+        vep -i ${snp_indel_spliceai_vcf} -o ${chr}.snp_indel.phased.annotated.vcf.gz --format vcf --vcf --fasta ${ref} --gff ${vep_gff} --assembly T2T-CHM13v2 --species homo_sapiens \
         --symbol --hgvs --hgvsg --uploaded_allele --distance 0 --nearest gene --canonical --pick \
         --fork ${task.cpus} --no_stats --compress_output bgzip --dont_skip \
-        --plugin AlphaMissense,file=$alphamissense_chm13_db \
-        --custom file=$gnomad_chm13_db,short_name=gnomAD,format=vcf,type=exact,fields=AF_joint%AF_exomes%AF_genomes%nhomalt_joint%nhomalt_exomes%nhomalt_genomes \
-        --custom file=$clinvar_chm13_db,short_name=ClinVar,format=vcf,type=exact,coords=0,fields=CLNSIG
+        --plugin AlphaMissense,file=${alphamissense_chm13_db} \
+        --custom file=${gnomad_chm13_db},short_name=gnomAD,format=vcf,type=exact,fields=AF_joint%AF_exomes%AF_genomes%nhomalt_joint%nhomalt_exomes%nhomalt_genomes \
+        --custom file=${clinvar_chm13_db},short_name=ClinVar,format=vcf,type=exact,coords=0,fields=CLNSIG
         tabix ${chr}.snp_indel.phased.annotated.vcf.gz
         """
 
@@ -669,7 +664,7 @@ process vep_snp_indel {
 
 process concat_snp_indel_vcf {
 
-    publishDir "$outdir/$pop_id/$outdir2", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "$pop_id.$ref_name.$snp_indel_caller.$filename"}, pattern: 'snp_indel.phased.annotated.vcf.gz*'
+    publishDir "${outdir}/${pop_id}/${outdir2}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${pop_id}.${ref_name}.${snp_indel_caller}.${filename}"}, pattern: 'snp_indel.phased.annotated.vcf.gz*'
 
     input:
         tuple val(pop_id), path(annotated_vcfs), path(annotated_vcf_indices)
@@ -698,7 +693,7 @@ process concat_snp_indel_vcf {
 process vep_sv {
 
     input:
-        tuple val(pop_id), val(sv_caller), path(sv_vcf)
+        tuple val(pop_id), path(sv_vcf)
         path ref
         path ref_index
         path vep_db
@@ -709,18 +704,18 @@ process vep_sv {
         val ref_name
 
     output:
-        tuple val(pop_id), val(sv_caller), path("sv.vep_annotated.vcf.gz")
+        tuple val(pop_id), path("sv.vep_annotated.vcf.gz")
 
     script:
         if (ref_name == "hg38")
         """
-        vep -i $sv_vcf -o sv.vep_annotated.vcf.gz --format vcf --vcf --fasta $ref --dir $vep_db --assembly GRCh38 --species homo_sapiens --cache --offline --merged \
+        vep -i ${sv_vcf} -o sv.vep_annotated.vcf.gz --format vcf --vcf --fasta ${ref} --dir ${vep_db} --assembly GRCh38 --species homo_sapiens --cache --offline --merged \
             --symbol --hgvs --hgvsg --uploaded_allele --check_existing --filter_common --distance 0 --nearest gene --canonical --mane --pick \
-            --fork ${task.cpus} --no_stats --compress_output bgzip --dont_skip --plugin CADD,sv=$cadd_sv_db
+            --fork ${task.cpus} --no_stats --compress_output bgzip --dont_skip --plugin CADD,sv=${cadd_sv_db}
         """
         else if (ref_name == "chm13")
         """
-        vep -i $sv_vcf -o sv.vep_annotated.vcf.gz --format vcf --vcf --fasta $ref --gff $vep_gff --assembly T2T-CHM13v2 --species homo_sapiens \
+        vep -i ${sv_vcf} -o sv.vep_annotated.vcf.gz --format vcf --vcf --fasta ${ref} --gff ${vep_gff} --assembly T2T-CHM13v2 --species homo_sapiens \
             --symbol --hgvs --hgvsg --uploaded_allele --distance 0 --nearest gene --canonical --pick \
             --fork ${task.cpus} --no_stats --compress_output bgzip --dont_skip
         """
@@ -734,10 +729,10 @@ process vep_sv {
 
 process sv_scanner {
 
-    publishDir "$outdir/$pop_id/$outdir2", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "$pop_id.$ref_name.${sv_caller}.jasmine.$filename" }, pattern: '*.{annotated.vcf.gz*,svscanner.diagram.txt}'
+    publishDir "${outdir}/${pop_id}/${outdir2}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${pop_id}.${ref_name}.sniffles.jasmine.${filename}" }, pattern: '*.{annotated.vcf.gz*,svscanner.diagram.txt}'
 
     input:
-        tuple val(pop_id), val(sv_caller), path(vep_annotated_sv_vcf)
+        tuple val(pop_id), path(vep_annotated_sv_vcf)
         path ref
         path ref_index
         val outdir
@@ -745,34 +740,29 @@ process sv_scanner {
         val ref_name
 
     output:
-        tuple val(pop_id), val(sv_caller), path("*.annotated.vcf.gz"), path("*.annotated.vcf.gz.tbi")
-        tuple val(pop_id), val(sv_caller), path("*.svscanner.diagram.txt")
+        tuple val(pop_id), path("*.annotated.vcf.gz"), path("*.annotated.vcf.gz.tbi")
+        tuple val(pop_id), path("*.svscanner.diagram.txt")
 
     script:
-        // conditionally define output sv caller specific filename
-        def out_vcf = sv_caller == 'sniffles' ? 'sv.phased.annotated' : 'sv.annotated'
-        def out_diagram = sv_caller == 'sniffles' ? 'sv.phased.svscanner.diagram.txt' : 'sv.svscanner.diagram.txt'
         """
         # pass the vep output through when there are no svs to annotate
         if [ "\$(bcftools view -H ${vep_annotated_sv_vcf} | wc -l)" -eq 0 ]; then
-            cp ${vep_annotated_sv_vcf} ${out_vcf}.vcf.gz
-            tabix ${out_vcf}.vcf.gz
-            touch ${out_diagram}
+            cp ${vep_annotated_sv_vcf} sv.phased.annotated.vcf.gz
+            tabix sv.phased.annotated.vcf.gz
+            touch sv.phased.svscanner.diagram.txt
         else
             svscanner --out out --vcf ${vep_annotated_sv_vcf} --ref ${ref} --nthread ${task.cpus}
-            ln -s out/annotated.vcf.gz ${out_vcf}.vcf.gz
-            ln -s out/annotated.vcf.gz.tbi ${out_vcf}.vcf.gz.tbi
-            ln -s out/diagram.txt ${out_diagram}
+            ln -s out/annotated.vcf.gz sv.phased.annotated.vcf.gz
+            ln -s out/annotated.vcf.gz.tbi sv.phased.annotated.vcf.gz.tbi
+            ln -s out/diagram.txt sv.phased.svscanner.diagram.txt
         fi
         """
 
     stub:
-        def out_vcf = sv_caller == 'sniffles' ? 'sv.phased.annotated' : 'sv.annotated'
-        def out_diagram = sv_caller == 'sniffles' ? 'sv.phased.svscanner.diagram.txt' : 'sv.svscanner.diagram.txt'
         """
-        touch ${out_vcf}.vcf.gz
-        touch ${out_vcf}.vcf.gz.tbi
-        touch ${out_diagram}
+        touch sv.phased.annotated.vcf.gz
+        touch sv.phased.annotated.vcf.gz.tbi
+        touch sv.phased.svscanner.diagram.txt
         """
 
 }
@@ -882,7 +872,7 @@ workflow {
         exit 1, "'tr_calling' should be either 'yes' or 'no', tr_calling = '${tr_calling}' provided."
     }
     if (!(params.publish_mode in ['copy', 'copyNoFollow', 'link', 'move', 'rellink', 'symlink'])) {
-        exit 1, "Choice of publishing mode should be 'copy', 'copyNoFollow', 'link', 'move', 'rellink' or 'symlink', publish_mode = '$params.publish_mode' provided."
+        exit 1, "Choice of publishing mode should be 'copy', 'copyNoFollow', 'link', 'move', 'rellink' or 'symlink', publish_mode = '${params.publish_mode}' provided."
     }
     // check cross-parameter compatibility
     if (snp_indel_caller == 'clair3') {
@@ -944,7 +934,7 @@ workflow {
     alphamissense_chm13_db_index_file = db_index(alphamissense_chm13_db, 'chm13')
 
     // check the in data csv header names every required column
-    def required_columns = ['pop_id', 'sample_id', 'related', 'family_position', 'gvcf', 'bam', 'sniffles', 'cutesv', 'somalier', 'data_type']
+    def required_columns = ['pop_id', 'sample_id', 'related', 'family_position', 'gvcf', 'bam', 'sniffles', 'somalier', 'data_type']
     def header_line = file(in_data).readLines().find { it.trim() }
     def header_columns = header_line ? header_line.split(',').collect { it.trim() } : []
     def missing_columns = required_columns - header_columns
@@ -959,16 +949,16 @@ workflow {
         .toList()
         .flatMap { rows -> rows.withIndex().collect { row, idx -> [row, idx] } }
         .multiMap { row, index ->
-            in_data:            tuple(row.pop_id, row.sample_id, row.related, row.family_position, row.gvcf, row.bam, row.sniffles, row.cutesv, row.somalier, row.data_type)
+            in_data:            tuple(row.pop_id, row.sample_id, row.related, row.family_position, row.gvcf, row.bam, row.sniffles, row.somalier, row.data_type)
             ids:                tuple(row.pop_id, row.sample_id)
             gvcfs:              tuple(row.pop_id, row.sample_id, row.gvcf, index)
             gvcfs_bams:         tuple(row.pop_id, row.sample_id, row.gvcf, row.bam)
-            svs:                tuple(row.pop_id, row.sample_id, row.sniffles, row.cutesv, index)
+            svs:                tuple(row.pop_id, row.sample_id, row.sniffles, index)
             somaliers:          tuple(row.pop_id, row.sample_id, row.family_position, row.related, row.somalier)
             bams_data_type:     tuple(row.pop_id, row.sample_id, row.bam, row.data_type, index)
             related:            tuple(row.pop_id, row.related)
-            row_validation:     tuple(row.pop_id, row.sample_id, row.gvcf, row.bam, row.sniffles, row.cutesv, row.somalier, row.data_type, row.related, row.family_position)
-            cohort_validation:  tuple(row.pop_id, row.sample_id, row.related, row.family_position, row.gvcf, row.bam, row.sniffles, row.cutesv, row.somalier, row.data_type)
+            row_validation:     tuple(row.pop_id, row.sample_id, row.gvcf, row.bam, row.sniffles, row.somalier, row.data_type, row.related, row.family_position)
+            cohort_validation:  tuple(row.pop_id, row.sample_id, row.related, row.family_position, row.gvcf, row.bam, row.sniffles, row.somalier, row.data_type)
             dup_validation:     row.sample_id
             tr_validation:      row.bam
         }
@@ -981,7 +971,7 @@ workflow {
         lists.collect { list -> order.collect { list[it] } }
     }
     csv.in_data
-        .groupTuple(by: [0,2,9])
+        .groupTuple(by: [0,2,8])
         .set { in_data_ch }
 
     csv.ids
@@ -998,12 +988,8 @@ workflow {
         .set { gvcfs_bams_ch }
 
     csv.svs
-        .flatMap { pop_id, sample_id, sniffles, cutesv, index ->
-            def tuples = []
-            if (sniffles != 'NONE') tuples << tuple(pop_id, sample_id, 'sniffles', file(sniffles), file("${sniffles}.tbi"), index)
-            if (cutesv != 'NONE') tuples << tuple(pop_id, sample_id, 'cutesv', file(cutesv), file("${cutesv}.tbi"), index)
-            return tuples
-        }
+        .filter { pop_id, sample_id, sniffles, index -> sniffles != 'NONE' }
+        .map { pop_id, sample_id, sniffles, index -> tuple(pop_id, sample_id, file(sniffles), file("${sniffles}.tbi"), index) }
         .set { svs_ch }
 
     csv.somaliers
@@ -1029,10 +1015,10 @@ workflow {
 
     // check user provided in data
     csv.row_validation
-        .map { pop_id, sample_id, gvcf, bam, sniffles, cutesv, somalier, data_type, related, family_position ->
+        .map { pop_id, sample_id, gvcf, bam, sniffles, somalier, data_type, related, family_position ->
             // check for empty entries
             def required_cols = [pop_id: pop_id, sample_id: sample_id, data_type: data_type, related: related]
-            def optional_cols = [gvcf: gvcf, bam: bam, sniffles: sniffles, cutesv: cutesv, somalier: somalier, family_position: family_position]
+            def optional_cols = [gvcf: gvcf, bam: bam, sniffles: sniffles, somalier: somalier, family_position: family_position]
             required_cols.each { col, val ->
                 if (val.isEmpty()) {
                     exit 1, "There is an empty entry in the '${col}' column of '${in_data}'."
@@ -1044,12 +1030,12 @@ workflow {
                 }
             }
             // check file existence
-            [gvcf: gvcf, bam: bam, sniffles: sniffles, cutesv: cutesv, somalier: somalier].each { col, val ->
+            [gvcf: gvcf, bam: bam, sniffles: sniffles, somalier: somalier].each { col, val ->
                 if (val != 'NONE' && !file(val).exists()) {
                     exit 1, "There is an entry in the '${col}' column of '${in_data}' which doesn't exist. Check file '${val}'. Set to 'NONE' if not required."
                 }
             }
-            [bam: [bam, "${bam}.bai"], sniffles: [sniffles, "${sniffles}.tbi"], cutesv: [cutesv, "${cutesv}.tbi"]].each { col, paths ->
+            [bam: [bam, "${bam}.bai"], sniffles: [sniffles, "${sniffles}.tbi"]].each { col, paths ->
                 def (val, idx) = paths
                 if (val != 'NONE' && !file(idx).exists()) {
                     exit 1, "There is an entry in the '${col}' column of '${in_data}' which doesn't look to have an associated index. Expecting '${idx}'."
@@ -1081,33 +1067,33 @@ workflow {
 
     csv.cohort_validation
         .groupTuple(by: 0)
-        .map { pop_id, sample_ids, relateds, family_positions, gvcfs, bams, sniffless, cutesvs, somaliers, data_types ->
+        .map { pop_id, sample_ids, relateds, family_positions, gvcfs, bams, sniffless, somaliers, data_types ->
             if (sample_ids.unique().size() < 2) {
-                exit 1, "Entries in the 'sample_id' column of '$in_data' should contain 2 or more unique values for every 'pop_id', '$sample_ids' provided for population '$pop_id'."
+                exit 1, "Entries in the 'sample_id' column of '${in_data}' should contain 2 or more unique values for every 'pop_id', '${sample_ids}' provided for population '${pop_id}'."
             }
-            [gvcf: gvcfs, bam: bams, sniffles: sniffless, cutesv: cutesvs, somalier: somaliers].each { col, vals ->
+            [gvcf: gvcfs, bam: bams, sniffles: sniffless, somalier: somaliers].each { col, vals ->
                 if (vals.any { it == 'NONE' } && !vals.every { it == 'NONE' }) {
-                    exit 1, "Entries in the '${col}' column of '$in_data' should be either all 'NONE' or all real files for a given 'pop_id', '$vals' provided for population '$pop_id'."
+                    exit 1, "Entries in the '${col}' column of '${in_data}' should be either all 'NONE' or all real files for a given 'pop_id', '${vals}' provided for population '${pop_id}'."
                 }
             }
             if (gvcfs.every { it == 'NONE' } && snp_indel_caller != 'NONE') {
-                exit 1, "All entries in the 'gvcf' column of '$in_data' are 'NONE' for population '$pop_id', but snp_indel_caller = '${snp_indel_caller}' is set. Set snp_indel_caller to 'NONE' if SNP/indel merging is not required."
+                exit 1, "All entries in the 'gvcf' column of '${in_data}' are 'NONE' for population '${pop_id}', but snp_indel_caller = '${snp_indel_caller}' is set. Set snp_indel_caller to 'NONE' if SNP/indel merging is not required."
             }
             if (!gvcfs.every { it == 'NONE' } && snp_indel_caller == 'NONE') {
-                exit 1, "gVCF files are provided in the 'gvcf' column of '$in_data' for population '$pop_id', but snp_indel_caller = 'NONE'. Set snp_indel_caller to 'clair3' or 'deepvariant'."
+                exit 1, "gVCF files are provided in the 'gvcf' column of '${in_data}' for population '${pop_id}', but snp_indel_caller = 'NONE'. Set snp_indel_caller to 'clair3' or 'deepvariant'."
             }
             [data_type: data_types, related: relateds].each { col, vals ->
                 if (vals.unique().size() != 1) {
-                    exit 1, "Entries in the '${col}' column of '$in_data' should be identical for a given 'pop_id'. '$vals' provided for population '$pop_id'."
+                    exit 1, "Entries in the '${col}' column of '${in_data}' should be identical for a given 'pop_id'. '${vals}' provided for population '${pop_id}'."
                 }
             }
             if (relateds[0] == 'yes') {
                 def proband_count = family_positions.count { it == 'proband' }
                 if (proband_count != 1) {
-                    exit 1, "When 'related' is 'yes', one sample should have 'family_position' = 'proband' for each 'pop_id'. ${proband_count} proband(s) provided for population '$pop_id'."
+                    exit 1, "When 'related' is 'yes', one sample should have 'family_position' = 'proband' for each 'pop_id'. ${proband_count} proband(s) provided for population '${pop_id}'."
                 }
                 if (family_positions[0] != 'proband') {
-                    exit 1, "When 'related' is 'yes', the proband must be listed first in '${in_data}' for each 'pop_id'. The first sample for population '$pop_id' has 'family_position' = '${family_positions[0]}'."
+                    exit 1, "When 'related' is 'yes', the proband must be listed first in '${in_data}' for each 'pop_id'. The first sample for population '${pop_id}' has 'family_position' = '${family_positions[0]}'."
                 }
             }
         }
@@ -1117,7 +1103,7 @@ workflow {
         .map { sample_ids ->
             def duplicates = sample_ids.findAll { id -> sample_ids.count(id) > 1 }.toSet()
             if (duplicates) {
-                exit 1, "Entries in the 'sample_id' column of '$in_data' should all be unique values, duplicates: '$duplicates'."
+                exit 1, "Entries in the 'sample_id' column of '${in_data}' should all be unique values, duplicates: '${duplicates}'."
             }
         }
 
@@ -1179,26 +1165,25 @@ workflow {
     }
     // sv vcf merging
     sv_vcfs_grouped = svs_ch
-        .map { pop_id, sample_id, sv_caller, vcf, tbi, index -> tuple(pop_id, sv_caller, sample_id, vcf, tbi, index) }
-        .groupTuple(by: [0,1])
-        .map { pop_id, sv_caller, sample_ids, vcfs, tbis, indices ->
+        .groupTuple(by: 0)
+        .map { pop_id, sample_ids, vcfs, tbis, indices ->
             def (s, v, t) = sort_by_index(indices, [sample_ids, vcfs, tbis])
-            tuple(pop_id, sv_caller, s, v, t)
+            tuple(pop_id, s, v, t)
         }
     split_sv_vcfs_ch = split_sv_vcfs(sv_vcfs_grouped, ref_index_file, min_gap, chunks)
     jasmine_input = split_sv_vcfs_ch
-        .flatMap { pop_id, sv_caller, sample_ids, vcfs ->
+        .flatMap { pop_id, sample_ids, vcfs ->
             vcfs.collectMany { vcf ->
                 def partition = vcf.baseName.tokenize('.')[-1]
-                [ tuple(pop_id, partition, sv_caller, vcf, sample_ids) ]
+                [ tuple(pop_id, partition, vcf, sample_ids) ]
             }
         }
-        .groupTuple(by: [0,1,2])
-        .map { pop_id, partition, sv_caller, vcfs, sample_ids -> tuple(pop_id, partition, sv_caller, vcfs, sample_ids[0]) }
+        .groupTuple(by: [0,1])
+        .map { pop_id, partition, vcfs, sample_ids -> tuple(pop_id, partition, vcfs, sample_ids[0]) }
         .combine(related_ch, by: 0)
     merged_sv_vcfs = jasmine(jasmine_input, ref_file, ref_index_file)
-    joint_sv_vcf = concat_sv_vcf(merged_sv_vcfs.groupTuple(by: [0,1]), outdir, outdir2, ref_name)
-        .map { pop_id, sv_caller, vcf, tbi -> tuple(pop_id, sv_caller, vcf) }
+    joint_sv_vcf = concat_sv_vcf(merged_sv_vcfs.groupTuple(by: 0), outdir, outdir2, ref_name)
+        .map { pop_id, vcf, tbi -> tuple(pop_id, vcf) }
     // somalier
     somalier(somalier_files_ch, outdir, outdir2, ref_name)
     // tr calling
