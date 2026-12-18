@@ -208,6 +208,7 @@ depth-.->puzzleapp_preprocessing
 - Aligned, sorted and haplotagged bam
 - Alignment depth per chromosome (and per region in the case of targeted sequencing)
 - Clair3 or DeepVariant SNP/indel gVCF file
+- DeepTrio SNP/indel gVCF file
 - Phased Clair3 or DeepVariant SNP/indel VCF file
 - Joint phased Clair3 or DeepTrio SNP/indel VCF file
 - Joint phased and annotated Clair3 or DeepTrio SNP/indel VCF file (hg38 and chm13)

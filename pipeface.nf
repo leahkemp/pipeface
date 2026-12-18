@@ -762,14 +762,20 @@ process deeptrio_call_variants {
 }
 
 process deeptrio_postprocessing {
-    
+
+    publishDir "${outdir}/${family_id}/${outdir2}/${sample_id}", mode: params.publish_mode, overwrite: true, saveAs: { filename -> "${sample_id}.${ref_name}.deeptrio.${filename.replace("${family_position}_", '')}" }, pattern: '*_snp_indel.g.vcf.gz*'
+
     input:
         tuple val(sample_id), val(family_id), val(family_position), path(bam), path(bam_index), path(call_variants), path(gvcf), path(cvo)
         path ref
         path ref_index
+        val outdir
+        val outdir2
+        val ref_name
 
     output:
         tuple val(sample_id), val(family_id), val(family_position), path(bam), path(bam_index), path("${family_position}_snp_indel.g.vcf.gz")
+        tuple val(sample_id), path("${family_position}_snp_indel.g.vcf.gz.tbi")
 
     script:
         def gvcf_matcher = gvcf[0].baseName =~ /^(.+)-\d{5}-of-(\d{5})$/
@@ -784,6 +790,7 @@ process deeptrio_postprocessing {
     stub:
         """
         touch ${family_position}_snp_indel.g.vcf.gz
+        touch ${family_position}_snp_indel.g.vcf.gz.tbi
         """
 
 }
@@ -2131,7 +2138,7 @@ workflow {
             dt_commands = deeptrio_dry_run(proband_bam.join(data_type_ch, by: [0,1]), father_bam.join(data_type_ch, by: [0,1]), mother_bam.join(data_type_ch, by: [0,1]), ref_file, ref_index_file)
             dt_examples = deeptrio_make_examples(dt_commands, ref_file, ref_index_file)
             dt_calls = deeptrio_call_variants(dt_examples.proband.mix(dt_examples.father, dt_examples.mother))
-            snp_indel_gvcf_bam = deeptrio_postprocessing(dt_calls, ref_file, ref_index_file)
+            (snp_indel_gvcf_bam, deeptrio_gvcf_index) = deeptrio_postprocessing(dt_calls, ref_file, ref_index_file, outdir, outdir2, ref_name)
         }
         if (mode in ['duo', 'trio']) {
             if (snp_indel_caller == 'clair3') {
